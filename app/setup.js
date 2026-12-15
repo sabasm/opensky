@@ -7,6 +7,8 @@ const names = {
   vercel: "Vercel AI Gateway",
   custom: "OpenAI-compatible API",
   ollama: "Ollama",
+  opencode: "OpenCode CLI",
+  geminicli: "Gemini CLI",
   studio: "MonstarX Studio",
   minicpm: "Local live",
 };
@@ -26,12 +28,16 @@ const descriptions = {
     "OpenRouter bills your API account. Your prompts, screen images and voice clips may go to third-party model providers.",
   ollama:
     "Choose a local vision model. Turn off Ollama cloud features. Whisper runs on this computer for voice commands.",
+  opencode:
+    "Runs OpenCode CLI on this computer with your own sign-in. Opensky sends a screenshot and your request per step, then checks the screen before the next batch. Whisper handles speech locally.",
+  geminicli:
+    "Runs Gemini CLI on this computer with your own sign-in. The model only proposes desktop steps in read-only mode; Opensky performs them after validation. Whisper handles speech locally.",
   studio:
     "Load a vision model in MonstarX Studio, then refresh. Whisper handles spoken commands locally. No API key needed.",
   minicpm:
     "While listening, MiniCPM receives your mic and a screen image every second, even in silence. It writes temporary files on this computer. Replies are read-only. Type built-in commands to act.",
 };
-const localProviders = ["studio", "minicpm", "ollama"];
+const localProviders = ["studio", "minicpm", "ollama", "opencode", "geminicli"];
 let localSpeech = false;
 let prefs,
   page,
@@ -47,7 +53,9 @@ const modelId = () =>
 const chatWhisper = () => selected() === "chatgpt" && $("localVoice").checked;
 const usesWhisper = () =>
   chatWhisper() ||
-  ["studio", "ollama", "vercel", "custom"].includes(selected());
+  ["studio", "ollama", "vercel", "custom", "opencode", "geminicli"].includes(
+    selected(),
+  );
 const languageEntry = () =>
   prefs.languages.find(({ id }) => id === $("language").value);
 const speechBlocked = () => usesWhisper() && languageEntry()?.whisper === false;
@@ -57,7 +65,10 @@ const canSpeak = () =>
     ? localSpeech && choices.some((m) => m.id === modelId())
     : choices.some((m) => m.id === modelId() && m.audio) ||
       selected() === "api" ||
-      (["ollama", "vercel", "custom"].includes(selected()) && localSpeech));
+      (["ollama", "vercel", "custom", "opencode", "geminicli"].includes(
+        selected(),
+      ) &&
+        localSpeech));
 
 let languageNames;
 function loadLanguages() {
@@ -281,7 +292,8 @@ function populate(list, custom = false, saved = prefs.models[selected()]) {
   else if (
     custom &&
     saved &&
-    (selected() !== "ollama" || !list.length || saved !== prefs.models.ollama)
+    (selected() !== "ollama" || !list.length || saved !== prefs.models.ollama) &&
+    (!["opencode", "geminicli"].includes(selected()) || !list.length)
   )
     menu.value = "custom";
   $("model").value = saved || "";
@@ -447,7 +459,7 @@ async function loadProvider(login = false, detect = false, refresh = false) {
     const picked = keepModel && modelId();
     populate(
       models.map((id) => ({ id, audio: mini || localSpeech })),
-      id === "ollama",
+      ["ollama", "opencode", "geminicli"].includes(id),
       picked || undefined,
     );
     if (!models.length && id !== "ollama")
