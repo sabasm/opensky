@@ -292,7 +292,9 @@ function populate(list, custom = false, saved = prefs.models[selected()]) {
   else if (
     custom &&
     saved &&
-    (selected() !== "ollama" || !list.length || saved !== prefs.models.ollama) &&
+    (selected() !== "ollama" ||
+      !list.length ||
+      saved !== prefs.models.ollama) &&
     (!["opencode", "geminicli"].includes(selected()) || !list.length)
   )
     menu.value = "custom";
