@@ -6,6 +6,7 @@ const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 const {
   cliCommand,
+  cliEnv,
   extractPoint,
   extractReply,
   runCli,
@@ -184,4 +185,26 @@ test("a cancelled CLI request kills its process", async () => {
   );
   await assert.rejects(pending, /Cancelled/);
   assert(killed);
+});
+
+test("cliEnv keeps the person's own XDG directories out of the CLI child", () => {
+  const env = cliEnv({
+    HOME: "/home/person",
+    PATH: "/usr/bin",
+    XDG_CONFIG_HOME: "/tmp/opensky-profile/config",
+    XDG_CACHE_HOME: "/tmp/opensky-profile/cache",
+    XDG_STATE_HOME: "/tmp/opensky-profile/state",
+    XDG_DATA_HOME: "/tmp/opensky-profile/data",
+    XDG_RUNTIME_DIR: "/run/user/1000",
+  });
+  assert.equal(env.HOME, "/home/person");
+  assert.equal(env.PATH, "/usr/bin");
+  assert.equal(env.XDG_RUNTIME_DIR, "/run/user/1000");
+  for (const key of [
+    "XDG_CONFIG_HOME",
+    "XDG_CACHE_HOME",
+    "XDG_STATE_HOME",
+    "XDG_DATA_HOME",
+  ])
+    assert.equal(env[key], undefined, key);
 });

@@ -138,6 +138,19 @@ function extractPoint(text) {
   return `[${match[1]},${match[2]}]`;
 }
 
+// The CLI is the person's own tool: its configuration and background service
+// live in their real XDG directories, not in Opensky's isolated profile.
+function cliEnv(env = process.env) {
+  const next = { ...env };
+  for (const key of [
+    "XDG_CONFIG_HOME",
+    "XDG_CACHE_HOME",
+    "XDG_STATE_HOME",
+    "XDG_DATA_HOME",
+  ])
+    delete next[key];
+  return next;
+}
 function execute(
   program,
   args,
@@ -151,6 +164,7 @@ function execute(
     const child = spawnFn(program, args, {
       cwd,
       windowsHide: true,
+      env: cliEnv(),
       stdio: ["ignore", "pipe", "pipe"],
     });
     const finish = (error) => {
@@ -200,7 +214,7 @@ function listCliModels(provider, command, run = execFile) {
     run(
       command.program,
       [...command.prefix, "models"],
-      { timeout: 5000 },
+      { timeout: 5000, env: cliEnv() },
       (error, stdout) => {
         if (error) return resolve([]);
         resolve([
@@ -273,6 +287,7 @@ module.exports = {
   cliModels,
   cliCommand,
   listCliModels,
+  cliEnv,
   extractReply,
   extractPoint,
   execute,
