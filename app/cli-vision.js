@@ -1,5 +1,6 @@
 const LocalVision = require("./local-vision");
 const { instructions } = require("./realtime");
+const { tool, maxSteps } = require("./commands");
 const { runCli } = require("./cli");
 
 // The CLI only proposes a plan as text. Desktop actions stay in Opensky's
@@ -26,6 +27,10 @@ class CliVision extends LocalVision {
       instructions,
       "Do not call tools, run shell commands or edit files. Reply with your plan only.",
       'Reply with JSON only: {"answer":"short final answer","steps":[...]}.',
+      `steps holds 1 to ${maxSteps} actions and each one follows this schema: ${JSON.stringify(
+        tool.parameters.properties.steps,
+      )}`,
+      'Example: {"answer":"Opening the browser.","steps":[{"action":"open","text":"browser"}]}',
       point
         ? "Return one [x,y] pair only, normalized 0 to 1000 from the top left."
         : "",
