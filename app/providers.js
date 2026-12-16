@@ -67,7 +67,9 @@ function modelSettings(config, env = process.env) {
   return {
     ...defaults,
     ollama: config.model || defaults.ollama,
-    api: env.OPENSKY_MODEL || defaults.api,
+    api: validModel("api", env.OPENSKY_MODEL)
+      ? env.OPENSKY_MODEL
+      : defaults.api,
     ...config.models,
   };
 }
@@ -107,7 +109,13 @@ function readKey(id, config, storage, env = process.env) {
   if (variable) return env[variable];
   const value = config[slots[id]];
   if (!value) return "";
-  const secret = storage.decryptString(Buffer.from(value, "base64"));
+  let secret;
+  try {
+    secret = storage.decryptString(Buffer.from(value, "base64"));
+  } catch {
+    // A locked keyring or an edited file must not break startup.
+    return "";
+  }
   if (id !== "custom") return secret;
   // Also check at use time in case the preferences file was edited directly.
   const prefix = config.customBaseUrl + "\n";
@@ -241,4 +249,6 @@ module.exports = {
   routerModels,
   liveModels,
   defaults,
+  slots,
+  validModel,
 };

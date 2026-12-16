@@ -48,6 +48,8 @@ const {
   liveModels,
   defaults,
 } = require("./providers");
+const { validateConfig, CURRENT_VERSION } = require("./config-schema");
+const { writeFileAtomic } = require("./config-file");
 const { Updates } = require("./updates");
 const { permissions, requestMicrophone } = require("./permissions");
 const { compact, BarBounds } = require("./bar-bounds");
@@ -148,7 +150,7 @@ let bar,
   idleTimer,
   clearMarks,
   stopActiveWatch;
-let config = {},
+let config = { schemaVersion: CURRENT_VERSION },
   configPath,
   shortcut;
 const ui = (name, data) =>
@@ -265,12 +267,12 @@ ipcMain.handle("checkUpdates", () => updates.check());
 ipcMain.handle("pointerMode", (_, mode) => {
   if (mode !== pointerMode(mode)) throw Error("Unknown pointer tolerance.");
   const next = { ...config, pointerMode: mode };
-  fs.writeFileSync(configPath, JSON.stringify(next), { mode: 0o600 });
+  writeFileAtomic(configPath, JSON.stringify(next));
   config = next;
 });
 ipcMain.handle("automaticUpdates", (_, enabled) => {
   const next = { ...config, automaticUpdates: enabled === true };
-  fs.writeFileSync(configPath, JSON.stringify(next), { mode: 0o600 });
+  writeFileAtomic(configPath, JSON.stringify(next));
   config = next;
   updates.schedule(next.automaticUpdates);
 });
@@ -946,7 +948,7 @@ ipcMain.handle("save", (_, prefs) => {
     next.routerAudio = entry?.audio ?? prefs.model === defaults.openrouter;
     if (!next.routerAudio) next.autoListen = false;
   }
-  fs.writeFileSync(configPath, JSON.stringify(next), { mode: 0o600 });
+  writeFileAtomic(configPath, JSON.stringify(next));
   config = next;
   stop();
   return settings();
@@ -1186,17 +1188,29 @@ else
             return null;
           }
         },
-        save: (token) => fs.writeFileSync(file, token, { mode: 0o600 }),
+        save: (token) => writeFileAtomic(file, token),
       };
       // GNOME has its own stop button. Stop listening too, not just sharing.
       driver.portal.ended = (message) => {
         if (busy || voice) stop(message);
       };
     }
+    let configIssues = [];
     if (fs.existsSync(configPath)) {
       try {
         const saved = JSON.parse(fs.readFileSync(configPath, "utf8"));
-        if (saved && typeof saved === "object") config = saved;
+        const checked = validateConfig(saved);
+        config = checked.config;
+        configIssues = checked.issues;
+        if (checked.readOnly) {
+          // A newer app wrote this file. Keep it and start from defaults.
+          fs.copyFileSync(configPath, `${configPath}.newer.bak`);
+          console.warn(
+            "Preferences come from a newer Opensky. Using defaults.",
+          );
+        } else if (configIssues.length) {
+          console.warn("Ignored invalid preferences:", configIssues.join("; "));
+        }
       } catch {
         console.warn("Could not read preferences. Using defaults.");
       }
@@ -1294,7 +1308,11 @@ else
     }
     screen.on("display-metrics-changed", displayChanged);
     screen.on("display-removed", displayChanged);
-    bar.once("ready-to-show", show);
+    bar.once("ready-to-show", () => {
+      show();
+      if (configIssues.length)
+        status("Some settings were reset. See the terminal log.");
+    });
     bar.on("closed", () => {
       cleanup();
       app.quit();
