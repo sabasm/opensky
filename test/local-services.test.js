@@ -55,6 +55,19 @@ test("discover skips null or malformed Ollama model entries instead of failing d
   assert.match(nonArray.error, /Install a local vision model/);
 });
 
+test("discover resolves CLI speech to a boolean instead of a pending promise", async () => {
+  const offline = async () => {
+    throw Error("offline");
+  };
+  const withSpeech = await discover("opencode", offline, true);
+  assert.equal(typeof withSpeech.speech, "boolean");
+  assert.equal(withSpeech.speech, false);
+  assert.deepEqual(withSpeech.models, ["anthropic/claude-sonnet-4-5"]);
+
+  const withoutSpeech = await discover("opencode", offline, false);
+  assert.equal(withoutSpeech.speech, false);
+});
+
 test("transcribe reports clean errors on JSON null and non-JSON 200 responses", async () => {
   await assert.rejects(
     transcribe(wav, async () => ok(null), new AbortController().signal, "en"),

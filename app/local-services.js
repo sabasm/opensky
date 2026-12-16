@@ -133,12 +133,11 @@ function whisperReady(request) {
 }
 async function discover(provider, request = fetch, checkSpeech = true) {
   if (cliProviders.includes(provider)) {
-    const speech = checkSpeech && whisperReady(request);
     const command = cliCommand(provider);
     return {
       models: command ? [cliModels[provider]] : [],
       error: command ? "" : cliHints[provider],
-      speech,
+      speech: checkSpeech ? await whisperReady(request) : false,
     };
   }
   if (!["ollama", "studio", "minicpm"].includes(provider))
