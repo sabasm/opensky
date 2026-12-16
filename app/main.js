@@ -1181,6 +1181,10 @@ else
   app.whenReady().then(() => {
     locale = language(app.getPreferredSystemLanguages()[0] || app.getLocale());
     configPath = path.join(app.getPath("userData"), "preferences.json");
+    process.env.OPENSKY_CLI_LOG ??= path.join(app.getPath("logs"), "cli.jsonl");
+    fs.mkdirSync(path.dirname(process.env.OPENSKY_CLI_LOG), {
+      recursive: true,
+    });
     if (driver.gnome) {
       const file = path.join(app.getPath("userData"), "gnome-session");
       driver.portal.token = {

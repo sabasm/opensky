@@ -1,7 +1,12 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { EventEmitter } = require("node:events");
-const { mkdirSync, mkdtempSync, writeFileSync } = require("node:fs");
+const {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} = require("node:fs");
 const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 const {
@@ -9,6 +14,7 @@ const {
   cliEnv,
   extractPoint,
   extractReply,
+  logCli,
   runCli,
 } = require("../app/cli");
 const CliVision = require("../app/cli-vision");
@@ -207,4 +213,22 @@ test("cliEnv keeps the person's own XDG directories out of the CLI child", () =>
     "XDG_DATA_HOME",
   ])
     assert.equal(env[key], undefined, key);
+});
+
+test("logCli redacts credentials and truncates long text", () => {
+  const dir = mkdtempSync(join(tmpdir(), "opensky-cli-log-"));
+  const file = join(dir, "cli.jsonl");
+  logCli(
+    {
+      prompt:
+        "use sk-abcdefgh12345678 and ghp_abcdefgh12345678 " + "x".repeat(4000),
+      reply: "y".repeat(4000),
+    },
+    file,
+  );
+  const line = JSON.parse(readFileSync(file, "utf8").trim());
+  assert.ok(!line.prompt.includes("sk-abcdefgh12345678"));
+  assert.ok(!line.prompt.includes("ghp_abcdefgh12345678"));
+  assert.ok(line.prompt.length <= 1500);
+  assert.ok(line.reply.length <= 1500);
 });

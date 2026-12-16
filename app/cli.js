@@ -1,5 +1,13 @@
 const { spawn, execFile } = require("node:child_process");
-const { mkdtempSync, rmSync, writeFileSync, existsSync } = require("node:fs");
+const {
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+  existsSync,
+  appendFileSync,
+  statSync,
+  renameSync,
+} = require("node:fs");
 const { tmpdir, homedir } = require("node:os");
 const { delimiter, join } = require("node:path");
 const { randomUUID } = require("node:crypto");
@@ -151,6 +159,30 @@ function cliEnv(env = process.env) {
     delete next[key];
   return next;
 }
+// Diagnostic log for CLI calls: opt-in through OPENSKY_CLI_LOG, redacted,
+// truncated and rotated so it never grows without bound.
+function sanitize(text, max) {
+  return String(text)
+    .replace(/(sk-|ghp_|github_pat_|xox[baprs]-)[A-Za-z0-9_-]{8,}/g, "$1…")
+    .replace(/\b[A-Za-z0-9+/=]{80,}\b/g, "…")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, max);
+}
+function logCli(entry, file = process.env.OPENSKY_CLI_LOG) {
+  if (!file) return;
+  const safe = {};
+  for (const [key, value] of Object.entries(entry))
+    safe[key] =
+      typeof value === "string"
+        ? sanitize(value, key === "output" ? 2500 : 1500)
+        : value;
+  try {
+    if (existsSync(file) && statSync(file).size > 1024 * 1024)
+      renameSync(file, file + ".1");
+    appendFileSync(file, JSON.stringify(safe) + "\n", { mode: 0o600 });
+  } catch {}
+}
 function execute(
   program,
   args,
@@ -271,12 +303,39 @@ async function runCli(
             "--approval-mode",
             "plan",
           ];
-    const output = await execute(found.program, [...found.prefix, ...args], {
-      signal,
-      cwd: dir,
-      spawnFn,
+    const started = Date.now();
+    const chosen = model || cliModels[provider];
+    let output;
+    try {
+      output = await execute(found.program, [...found.prefix, ...args], {
+        signal,
+        cwd: dir,
+        spawnFn,
+      });
+    } catch (error) {
+      logCli({
+        at: new Date().toISOString(),
+        provider,
+        model: chosen,
+        ms: Date.now() - started,
+        image: Boolean(image),
+        prompt,
+        error: error.message,
+      });
+      throw error;
+    }
+    const reply = point ? extractPoint(output) : extractReply(output);
+    logCli({
+      at: new Date().toISOString(),
+      provider,
+      model: chosen,
+      ms: Date.now() - started,
+      image: Boolean(image),
+      prompt,
+      output,
+      reply,
     });
-    return point ? extractPoint(output) : extractReply(output);
+    return reply;
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -288,6 +347,7 @@ module.exports = {
   cliCommand,
   listCliModels,
   cliEnv,
+  logCli,
   extractReply,
   extractPoint,
   execute,
