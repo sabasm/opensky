@@ -16,6 +16,7 @@ const programs = {
   slack: ["Slack", "slack:"],
   textedit: ["TextEdit", "notepad.exe"],
   notepad: ["TextEdit", "notepad.exe"],
+  write: ["Omawrite", "omawrite.exe"],
 };
 const appNames = [...Object.keys(programs), ...folders];
 // Names models often use for the same programs.

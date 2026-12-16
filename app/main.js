@@ -502,6 +502,17 @@ function disarm() {
   clearInterval(monitor);
   monitor = null;
 }
+// Explain a takeover pause instead of guessing: one JSON line per event.
+function logGuard(entry) {
+  try {
+    const file = path.join(app.getPath("logs"), "guard.jsonl");
+    fs.appendFileSync(
+      file,
+      JSON.stringify({ at: new Date().toISOString(), ...entry }) + "\n",
+      { mode: 0o600 },
+    );
+  } catch {}
+}
 function arm() {
   disarm();
   const moved = watchMovement(config.pointerMode);
@@ -522,6 +533,13 @@ function arm() {
       if (id !== monitor) return;
       if (bar.isDestroyed()) return disarm();
       if (moved(current) || driver.typing() || bar.isFocused()) {
+        logGuard({
+          source: "monitor",
+          mode: config.pointerMode,
+          point: current,
+          focused: bar.isFocused(),
+          typing: driver.typing(),
+        });
         live?.interrupt();
         finish(tr("Paused · You took control"));
       }
@@ -641,8 +659,18 @@ async function execute(steps, localOnly) {
       movedDuringAction(mode, last, current) ||
       bar.isFocused() ||
       driver.typing()
-    )
+    ) {
+      logGuard({
+        source: "action-check",
+        mode,
+        last,
+        current,
+        delta: Math.hypot(current.x - last.x, current.y - last.y),
+        focused: bar.isFocused(),
+        typing: driver.typing(),
+      });
       throw Error("Paused · You took control");
+    }
     return current;
   };
   for (const [index, step] of steps.entries()) {

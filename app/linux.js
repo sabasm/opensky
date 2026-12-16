@@ -84,6 +84,7 @@ const apps = {
   settings: ["omarchy-menu"],
   textedit: ["gnome-text-editor"],
   notepad: ["gnome-text-editor"],
+  write: ["omawrite"],
 };
 const gnomeApps = { ...apps, settings: ["gnome-control-center"] };
 function launch(name, list = apps) {
