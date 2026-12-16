@@ -1,4 +1,4 @@
-const { spawn } = require("node:child_process");
+const { spawn, execFile } = require("node:child_process");
 const { mkdtempSync, rmSync, writeFileSync, existsSync } = require("node:fs");
 const { tmpdir, homedir } = require("node:os");
 const { delimiter, join } = require("node:path");
@@ -192,6 +192,29 @@ function execute(
   });
 }
 
+// A model is only usable if the CLI has it configured. Listing is local and
+// makes no model call; fall back to the documented default when it fails.
+function listCliModels(provider, command, run = execFile) {
+  if (provider !== "opencode" || !command) return Promise.resolve([]);
+  return new Promise((resolve) => {
+    run(
+      command.program,
+      [...command.prefix, "models"],
+      { timeout: 5000 },
+      (error, stdout) => {
+        if (error) return resolve([]);
+        resolve(
+          String(stdout)
+            .split("\n")
+            .map((line) => line.trim())
+            .filter(Boolean)
+            .slice(0, 50),
+        );
+      },
+    );
+  });
+}
+
 async function runCli(
   { provider, model, prompt, image, point, signal },
   spawnFn = spawn,
@@ -248,6 +271,7 @@ module.exports = {
   cliProviders,
   cliModels,
   cliCommand,
+  listCliModels,
   extractReply,
   extractPoint,
   execute,

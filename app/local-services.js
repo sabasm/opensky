@@ -3,6 +3,7 @@ const {
   cliProviders,
   cliCommand,
   cliModels,
+  listCliModels,
   hints: cliHints,
 } = require("./cli");
 // The only configurable part of a local endpoint is its TCP port. Never follow
@@ -134,8 +135,18 @@ function whisperReady(request) {
 async function discover(provider, request = fetch, checkSpeech = true) {
   if (cliProviders.includes(provider)) {
     const command = cliCommand(provider);
+    const listed = await listCliModels(provider, command);
+    const preferred = cliModels[provider];
+    const models = !command
+      ? []
+      : listed.length
+        ? [
+            ...(listed.includes(preferred) ? [preferred] : []),
+            ...listed.filter((model) => model !== preferred),
+          ]
+        : [preferred];
     return {
-      models: command ? [cliModels[provider]] : [],
+      models,
       error: command ? "" : cliHints[provider],
       speech: checkSpeech ? await whisperReady(request) : false,
     };
