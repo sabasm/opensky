@@ -203,13 +203,14 @@ function listCliModels(provider, command, run = execFile) {
       { timeout: 5000 },
       (error, stdout) => {
         if (error) return resolve([]);
-        resolve(
-          String(stdout)
-            .split("\n")
-            .map((line) => line.trim())
-            .filter(Boolean)
-            .slice(0, 50),
-        );
+        resolve([
+          ...new Set(
+            String(stdout)
+              .split("\n")
+              .map((line) => line.trim())
+              .filter(Boolean),
+          ),
+        ]);
       },
     );
   });
